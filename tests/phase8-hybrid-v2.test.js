@@ -49,7 +49,16 @@ test('Phase 8 Hybrid AI v2 Track Isolation & Embedding Helpers', async (t) => {
     assert.throws(() => validateEmbeddingPayload({ centroid: raw16 }, 256));
   });
 
-  await t.test('v2 Kaggle notebook exists, is valid JSON, retains E1 & E2, and exports dual output', () => {
+  await t.test('parseClassLabels supports array, index->label, and inverted label->index formats', async () => {
+    const { parseClassLabels } = await import('../src/services/ai/helpers.js');
+    assert.deepEqual(parseClassLabels(['a', 'b']), ['a', 'b']);
+    assert.deepEqual(parseClassLabels({ '1': 'b', '0': 'a' }), ['a', 'b']);
+    assert.deepEqual(parseClassLabels({ b: 1, a: 0 }), ['a', 'b']);
+    assert.deepEqual(parseClassLabels({ b: '1', a: '0' }), ['a', 'b']);
+  });
+
+  await t.test('v2 and v1 Kaggle notebooks use correct class.json order and v2 includes TFJS runtime shims', () => {
+    const nbV1Path = path.resolve(process.cwd(), 'kaggle/model-training-fix-mobilenet-cbam.ipynb');
     const nbPath = path.resolve(process.cwd(), 'kaggle/model-training-v2-hybrid-embedding.ipynb');
     assert.ok(fs.existsSync(nbPath));
     const nb = JSON.parse(fs.readFileSync(nbPath, 'utf-8'));
@@ -60,5 +69,15 @@ test('Phase 8 Hybrid AI v2 Track Isolation & Embedding Helpers', async (t) => {
     assert.ok(allSrc.includes('build_dual_output_model'));
     assert.ok(allSrc.includes('class_centroids.json'));
     assert.ok(allSrc.includes('embedding_meta.json'));
+    assert.ok(allSrc.includes('for name, idx in CLASS_TO_INDEX.items()'));
+    assert.ok(!allSrc.includes('for idx, name in CLASS_TO_INDEX.items()'));
+    assert.ok(allSrc.includes('setuptools'));
+    assert.ok(allSrc.includes('tensorflow_hub'));
+    if (fs.existsSync(nbV1Path)) {
+      const nbV1 = JSON.parse(fs.readFileSync(nbV1Path, 'utf-8'));
+      const srcV1 = nbV1.cells.map((c) => (c.source || []).join('')).join('\n');
+      assert.ok(srcV1.includes('for name, idx in CLASS_TO_INDEX.items()'));
+      assert.ok(!srcV1.includes('for idx, name in CLASS_TO_INDEX.items()'));
+    }
   });
 });

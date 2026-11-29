@@ -1,6 +1,36 @@
 import { supabaseAdmin } from '../../lib/supabase.js';
 
 /**
+ * Parse class.json dalam format array, {"0": "nama"}, atau terbalik {"nama": 0}.
+ */
+export function parseClassLabels(data) {
+  if (!data) return [];
+  if (Array.isArray(data)) {
+    return data.map((s) => String(s ?? '').trim()).filter(Boolean);
+  }
+  if (typeof data !== 'object') return [];
+
+  const entries = Object.entries(data);
+  if (entries.length === 0) return [];
+
+  if (entries.every(([k]) => /^\d+$/.test(String(k).trim()))) {
+    return entries
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([, v]) => String(v ?? '').trim())
+      .filter(Boolean);
+  }
+
+  if (entries.every(([, v]) => typeof v === 'number' || /^\d+$/.test(String(v).trim()))) {
+    return entries
+      .sort((a, b) => Number(a[1]) - Number(b[1]))
+      .map(([k]) => String(k).trim())
+      .filter(Boolean);
+  }
+
+  return entries.map(([, v]) => String(v ?? '').trim()).filter(Boolean);
+}
+
+/**
  * Standarisasi kode_kelas ke format slug tanda hubung (-) huruf kecil.
  * Contoh: "Indomie Goreng_85g!" -> "indomie-goreng-85g"
  */

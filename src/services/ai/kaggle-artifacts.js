@@ -16,6 +16,7 @@ import {
 import { downloadKernelOutputIfNeeded } from './kaggle-cli.js';
 import { uploadResearchBundleToCloud } from './kaggle-research-cloud.js';
 import { promoteTrainedEmbeddings } from './embedding.js';
+import { parseClassLabels } from './helpers.js';
 
 async function uploadToStorage(versi, filename, localPath, contentType = 'application/octet-stream') {
   const fileBuffer = fs.readFileSync(localPath);
@@ -115,7 +116,7 @@ export async function downloadAndRegister(customVersi = null, runId = null, trac
       classJsonUrl = await uploadToStorage(versiClean, 'class.json', classJsonLocal, 'application/json');
       try {
         const parsedClass = JSON.parse(fs.readFileSync(classJsonLocal, 'utf-8'));
-        classLabels = Array.isArray(parsedClass) ? parsedClass : Object.values(parsedClass || {});
+        classLabels = parseClassLabels(parsedClass);
       } catch { }
     }
 

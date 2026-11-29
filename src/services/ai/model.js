@@ -3,6 +3,7 @@ import { config } from '../../config/env.js';
 import { NotFound, Conflict } from '../../utils/errors.js';
 import { kaggleService } from './kaggle.js';
 import { promoteTrainedEmbeddings } from './embedding.js';
+import { parseClassLabels } from './helpers.js';
 import {
   getThresholdConfig,
   initThresholdConfigFromCloud,
@@ -44,7 +45,7 @@ export async function getModelAktif() {
     const res = await fetch(classUrl);
     if (res.ok) {
       const classMap = await res.json();
-      labels = Object.keys(classMap).sort((a, b) => Number(a) - Number(b)).map((k) => classMap[k]);
+      labels = parseClassLabels(classMap);
     }
   } catch {
     labels = [];
@@ -184,7 +185,7 @@ export async function activateModel(versiOrId, versiOverride = null) {
       const clsRes = await fetch(classUrl);
       if (clsRes.ok) {
         const parsed = await clsRes.json();
-        const trainedLabels = Array.isArray(parsed) ? parsed : Object.values(parsed || {});
+        const trainedLabels = parseClassLabels(parsed);
         await promoteTrainedEmbeddings(updated.versi, trainedLabels);
       }
     } catch {
