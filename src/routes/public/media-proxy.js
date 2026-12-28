@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../../config/env.js';
+import { supabaseAdmin } from '../../lib/supabase.js';
 import { authenticate } from '../../plugins/auth.js';
 import { kaggleService } from '../../services/ai/kaggle.js';
 import { BadRequest, Forbidden, NotFound } from '../../utils/errors.js';
@@ -25,6 +26,17 @@ export {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const RESEARCH_POS_DIR = path.resolve(__dirname, '../../../kaggle/kernel-output/Research_POS');
+const ALLOWED_STORAGE_BUCKETS = new Set(['aset-aplikasi', 'ai-models']);
+
+function inferMediaContentType(filePath, blobType) {
+  if (blobType && blobType !== 'application/octet-stream') return blobType;
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.json')) return 'application/json';
+  return blobType || 'application/octet-stream';
+}
 
 const mediaQuerySchema = {
   querystring: {
@@ -164,6 +176,53 @@ export default async function mediaProxyRoutes(app) {
       }
 
       throw new NotFound('File plot riset tidak ditemukan');
+    }
+  );
+
+  app.get(
+    '/media/storage/:bucket/*',
+    { preHandler: [authenticateMediaRequest] },
+    async (req, reply) => {
+      const bucket = String(req.params?.bucket || '').trim();
+      if (!ALLOWED_STORAGE_BUCKETS.has(bucket)) {
+        throw new Forbidden('Bucket penyimpanan tidak diizinkan oleh proxy');
+      }
+
+      const rawWildcard = String(req.params?.['*'] || '');
+      let decodedPath;
+      try {
+        decodedPath = decodeURIComponent(rawWildcard);
+      } catch {
+        throw new BadRequest('Path berkas media tidak valid');
+      }
+
+      if (
+        !decodedPath ||
+        decodedPath.includes('..') ||
+        decodedPath.includes('\\') ||
+        decodedPath.startsWith('http') ||
+        decodedPath.includes('\0')
+      ) {
+        throw new BadRequest('Path berkas media tidak valid');
+      }
+
+      const cleanPath = decodedPath.replace(/^\/+/, '');
+      if (!cleanPath) {
+        throw new BadRequest('Path berkas media wajib diisi');
+      }
+
+      const { data, error } = await supabaseAdmin.storage.from(bucket).download(cleanPath);
+      if (error || !data) {
+        throw new NotFound('Berkas media tidak ditemukan');
+      }
+
+      const buffer = Buffer.from(await data.arrayBuffer());
+      const contentType = inferMediaContentType(cleanPath, data.type);
+      return reply
+        .header('Content-Type', contentType)
+        .header('Cache-Control', 'private, max-age=3600')
+        .header('Cross-Origin-Resource-Policy', 'cross-origin')
+        .send(buffer);
     }
   );
 }
