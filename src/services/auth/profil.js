@@ -38,11 +38,10 @@ export async function getProfil(userId) {
  * Logika Bisnis: Perbarui Profil Pengguna Aktif
  */
 export async function updateProfil(userId, payload) {
-  const { nama_lengkap, telepon, foto_url } = payload || {};
+  const { nama_lengkap, telepon } = payload || {};
   const updates = {};
   if (nama_lengkap !== undefined) updates.nama_lengkap = String(nama_lengkap).trim();
   if (telepon !== undefined) updates.telepon = telepon ? String(telepon).trim() : null;
-  if (foto_url !== undefined) updates.avatar_url = foto_url || null;
 
   if (Object.keys(updates).length === 0) {
     throw new BadRequest('Tidak ada data profil yang diubah');

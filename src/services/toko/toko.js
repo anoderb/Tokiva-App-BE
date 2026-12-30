@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../../lib/supabase.js';
+import { invalidateTokoAuthCache } from '../../plugins/auth.js';
 import { NotFound, BadRequest } from '../../utils/errors.js';
 import { validateQRIS, parseQRIS, convertQRIS } from '../../utils/qris-utils.js';
 import QRCode from 'qrcode';
@@ -40,7 +41,20 @@ export async function updateProfilToko(tokoId, payload) {
   if (payload.telepon !== undefined) updateFields.telepon = payload.telepon.trim();
   if (payload.alamat !== undefined) updateFields.alamat = payload.alamat.trim();
   if (payload.kota !== undefined) updateFields.kota = payload.kota.trim();
-  if (payload.logo_url !== undefined) updateFields.logo_url = payload.logo_url;
+  if (payload.logo_url !== undefined) {
+    updateFields.logo_url = payload.logo_url ? String(payload.logo_url).trim() : null;
+  }
+  if (payload.tema_warna !== undefined) {
+    const rawHex = payload.tema_warna ? String(payload.tema_warna).trim() : '';
+    if (!rawHex) {
+      updateFields.tema_warna = '#0CAF60';
+    } else {
+      if (!/^#[0-9A-Fa-f]{6}$/.test(rawHex)) {
+        throw new BadRequest('Format warna tema harus berupa kode hex 6 digit, misalnya #0CAF60');
+      }
+      updateFields.tema_warna = rawHex.toUpperCase();
+    }
+  }
 
   const { data, error } = await supabaseAdmin
     .from('toko')
@@ -50,6 +64,7 @@ export async function updateProfilToko(tokoId, payload) {
     .single();
 
   if (error) throw error;
+  invalidateTokoAuthCache(tokoId);
   return data;
 }
 
@@ -77,7 +92,9 @@ export async function updatePengaturanStruk(tokoId, payload) {
     }
     updateFields.lebar_kertas = payload.lebar_kertas;
   }
-  if (payload.logo_url !== undefined) updateFields.logo_url = payload.logo_url;
+  if (payload.logo_url !== undefined) {
+    updateFields.logo_url = payload.logo_url ? String(payload.logo_url).trim() : null;
+  }
 
   const { data, error } = await supabaseAdmin
     .from('toko')
@@ -87,6 +104,7 @@ export async function updatePengaturanStruk(tokoId, payload) {
     .single();
 
   if (error) throw error;
+  invalidateTokoAuthCache(tokoId);
   return data;
 }
 
@@ -186,6 +204,7 @@ export async function updatePengaturanQRIS(tokoId, payload) {
     .single();
 
   if (error) throw error;
+  invalidateTokoAuthCache(tokoId);
   return data;
 }
 

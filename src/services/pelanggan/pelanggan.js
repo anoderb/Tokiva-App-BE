@@ -2,16 +2,12 @@ import { supabaseAdmin } from '../../lib/supabase.js';
 import { BadRequest, NotFound } from '../../utils/errors.js';
 import { sanitizeSearchTerm } from '../../utils/postgrest.js';
 
-function applyPelangganFilters(query, tokoId, { search, is_member }) {
+function applyPelangganFilters(query, tokoId, { search }) {
   let filtered = query.eq('toko_id', tokoId);
 
   const cleanSearch = sanitizeSearchTerm(search);
   if (cleanSearch) {
     filtered = filtered.or(`nama.ilike.%${cleanSearch}%,telepon.ilike.%${cleanSearch}%`);
-  }
-
-  if (is_member !== undefined && is_member !== null && is_member !== '') {
-    filtered = filtered.eq('is_member', is_member === 'true' || is_member === true);
   }
 
   return filtered;
@@ -20,10 +16,10 @@ function applyPelangganFilters(query, tokoId, { search, is_member }) {
 /**
  * Daftar Pelanggan Toko (Warga Sekitar / Langganan)
  */
-export async function listPelanggan(tokoId, { search, is_member, limit = 50, page = 1 }) {
+export async function listPelanggan(tokoId, { search, limit = 50, page = 1 }) {
   const from = (page - 1) * limit;
   const to = from + limit - 1;
-  const filters = { search, is_member };
+  const filters = { search };
 
   const dataQuery = applyPelangganFilters(
     supabaseAdmin.from('pelanggan').select('*', { count: 'exact' }),
@@ -131,7 +127,6 @@ export async function createPelanggan(tokoId, payload) {
     nama,
     telepon = null,
     alamat = null,
-    is_member = false,
     batas_bon = 500000,
   } = payload;
 
@@ -146,10 +141,8 @@ export async function createPelanggan(tokoId, payload) {
       nama: nama.trim(),
       telepon: telepon ? telepon.trim() : null,
       alamat: alamat ? alamat.trim() : null,
-      is_member: Boolean(is_member),
       batas_bon: Number(batas_bon) || 500000,
       total_piutang: 0,
-      poin: 0,
     })
     .select()
     .single();
@@ -180,9 +173,7 @@ export async function updatePelanggan(tokoId, id, payload) {
   if (payload.nama !== undefined) updateFields.nama = payload.nama.trim();
   if (payload.telepon !== undefined) updateFields.telepon = payload.telepon ? payload.telepon.trim() : null;
   if (payload.alamat !== undefined) updateFields.alamat = payload.alamat ? payload.alamat.trim() : null;
-  if (payload.is_member !== undefined) updateFields.is_member = Boolean(payload.is_member);
   if (payload.batas_bon !== undefined) updateFields.batas_bon = Number(payload.batas_bon);
-  if (payload.poin !== undefined) updateFields.poin = Number(payload.poin);
 
   const { data, error } = await supabaseAdmin
     .from('pelanggan')

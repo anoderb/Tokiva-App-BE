@@ -11,7 +11,7 @@ export async function listKasir(tokoId, { search, aktif, limit = 50, page = 1 })
 
   let query = supabaseAdmin
     .from('pengguna')
-    .select('id, nama_lengkap, email, telepon, peran, avatar_url, aktif, login_terakhir, dibuat_pada', { count: 'exact' })
+    .select('id, nama_lengkap, email, telepon, peran, aktif, login_terakhir, dibuat_pada', { count: 'exact' })
     .eq('toko_id', tokoId)
     .eq('peran', 'kasir');
 
@@ -43,7 +43,7 @@ export async function listKasir(tokoId, { search, aktif, limit = 50, page = 1 })
 export async function getDetailKasir(tokoId, kasirId) {
   const { data: kasir, error: kErr } = await supabaseAdmin
     .from('pengguna')
-    .select('id, nama_lengkap, email, telepon, peran, avatar_url, aktif, login_terakhir, dibuat_pada')
+    .select('id, nama_lengkap, email, telepon, peran, aktif, login_terakhir, dibuat_pada')
     .eq('id', kasirId)
     .eq('toko_id', tokoId)
     .eq('peran', 'kasir')

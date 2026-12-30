@@ -115,7 +115,6 @@ export const authSchema = {
       properties: {
         nama_lengkap: { type: 'string' },
         telepon: { type: 'string' },
-        foto_url: { type: 'string' },
       },
     },
   },
