@@ -131,6 +131,19 @@ export const authSchema = {
       },
     },
   },
+  updateEmail: {
+    tags: ['Public'],
+    summary: 'Ubah email login pengguna yang sedang login (wajib verifikasi kata sandi)',
+    security: [{ bearerAuth: [] }],
+    body: {
+      type: 'object',
+      required: ['email_baru', 'password_konfirmasi'],
+      properties: {
+        email_baru: { type: 'string', minLength: 3 },
+        password_konfirmasi: { type: 'string', minLength: 1 },
+      },
+    },
+  },
   logout: {
     tags: ['Public'],
     summary: 'Logout dan bersihkan cookie sesi',

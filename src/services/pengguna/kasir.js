@@ -163,7 +163,7 @@ export async function resendKasirInvite(tokoId, kasirId) {
 export async function updateKasir(tokoId, kasirId, payload) {
   const { data: exist } = await supabaseAdmin
     .from('pengguna')
-    .select('id')
+    .select('id, email')
     .eq('id', kasirId)
     .eq('toko_id', tokoId)
     .eq('peran', 'kasir')
@@ -176,6 +176,37 @@ export async function updateKasir(tokoId, kasirId, payload) {
   if (payload.telepon !== undefined) updateFields.telepon = payload.telepon ? payload.telepon.trim() : null;
   if (payload.aktif !== undefined) updateFields.aktif = Boolean(payload.aktif);
 
+  let oldEmailToRollback = null;
+  if (payload.email !== undefined) {
+    const cleanEmail = String(payload.email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new BadRequest('Format email kasir tidak valid');
+    }
+    const currentEmail = String(exist.email || '').trim().toLowerCase();
+    if (cleanEmail !== currentEmail) {
+      const { data: duplicate } = await supabaseAdmin
+        .from('pengguna')
+        .select('id')
+        .eq('email', cleanEmail)
+        .neq('id', kasirId)
+        .maybeSingle();
+
+      if (duplicate) {
+        throw new Conflict(`Email '${cleanEmail}' sudah terdaftar di sistem`);
+      }
+
+      const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(kasirId, {
+        email: cleanEmail,
+        email_confirm: true,
+      });
+      if (authErr) {
+        throw new BadRequest(`Gagal mengubah email autentikasi kasir: ${authErr.message}`);
+      }
+      oldEmailToRollback = currentEmail;
+      updateFields.email = cleanEmail;
+    }
+  }
+
   const { data, error } = await supabaseAdmin
     .from('pengguna')
     .update(updateFields)
@@ -185,7 +216,14 @@ export async function updateKasir(tokoId, kasirId, payload) {
     .select('id, nama_lengkap, email, telepon, peran, aktif, login_terakhir')
     .single();
 
-  if (error) throw error;
+  if (error) {
+    if (oldEmailToRollback) {
+      await supabaseAdmin.auth.admin
+        .updateUserById(kasirId, { email: oldEmailToRollback, email_confirm: true })
+        .catch(() => {});
+    }
+    throw error;
+  }
   invalidateAuthCache(kasirId);
   return data;
 }

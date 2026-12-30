@@ -53,6 +53,7 @@ export const penggunaSchema = {
       type: 'object',
       properties: {
         nama_lengkap: { type: 'string' },
+        email: { type: 'string' },
         telepon: { type: 'string' },
         aktif: { type: 'boolean' },
       },

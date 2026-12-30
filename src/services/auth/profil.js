@@ -1,5 +1,5 @@
 import { supabaseAdmin, supabaseAuth } from '../../lib/supabase.js';
-import { BadRequest, NotFound, Unauthorized } from '../../utils/errors.js';
+import { BadRequest, Conflict, NotFound, Unauthorized } from '../../utils/errors.js';
 import { invalidateAuthCache } from '../../plugins/auth.js';
 import { createTokoDanOwner } from '../admin/platform.js';
 import { sendVerificationEmail } from './verification.js';
@@ -61,13 +61,10 @@ export async function updateProfil(userId, payload) {
 }
 
 /**
- * Logika Bisnis: Ganti Password Pengguna Aktif (wajib verifikasi kata sandi lama untuk semua peran)
+ * Helper: Verifikasi kata sandi saat ini untuk aksi sensitif (ubah password / email)
  */
-export async function updatePassword(userId, { password_lama, password_baru }) {
-  if (!password_baru || String(password_baru).length < 6) {
-    throw new BadRequest('Password baru minimal 6 karakter');
-  }
-  if (!password_lama || !String(password_lama).trim()) {
+async function verifyCurrentUserPassword(userId, currentPassword) {
+  if (!currentPassword || !String(currentPassword).trim()) {
     throw new BadRequest('Kata sandi saat ini wajib diisi untuk verifikasi');
   }
 
@@ -82,11 +79,76 @@ export async function updatePassword(userId, { password_lama, password_baru }) {
 
   const { error: verifyErr } = await supabaseAuth.auth.signInWithPassword({
     email: userRow.email,
-    password: String(password_lama),
+    password: String(currentPassword),
   });
   if (verifyErr) {
     throw new Unauthorized('Kata sandi saat ini tidak sesuai');
   }
+
+  return userRow;
+}
+
+/**
+ * Logika Bisnis: Ganti Email Pengguna Aktif (sinkron ke Supabase Auth & tabel pengguna)
+ */
+export async function updateEmail(userId, { email_baru, password_konfirmasi }) {
+  const cleanEmail = String(email_baru || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new BadRequest('Format email baru tidak valid');
+  }
+
+  const currentRow = await verifyCurrentUserPassword(userId, password_konfirmasi);
+  const oldEmail = String(currentRow.email || '').trim().toLowerCase();
+  if (cleanEmail === oldEmail) {
+    throw new BadRequest('Email baru tidak boleh sama dengan email saat ini');
+  }
+
+  const { data: duplicate } = await supabaseAdmin
+    .from('pengguna')
+    .select('id')
+    .eq('email', cleanEmail)
+    .neq('id', userId)
+    .maybeSingle();
+
+  if (duplicate) {
+    throw new Conflict(`Email '${cleanEmail}' sudah digunakan oleh akun lain`);
+  }
+
+  const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+    email: cleanEmail,
+    email_confirm: true,
+  });
+  if (authErr) {
+    throw new BadRequest(`Gagal mengubah email autentikasi: ${authErr.message}`);
+  }
+
+  const { data: updated, error: dbErr } = await supabaseAdmin
+    .from('pengguna')
+    .update({ email: cleanEmail })
+    .eq('id', userId)
+    .select('*, toko:toko_id(*)')
+    .single();
+
+  if (dbErr) {
+    await supabaseAdmin.auth.admin
+      .updateUserById(userId, { email: oldEmail, email_confirm: true })
+      .catch(() => {});
+    throw dbErr;
+  }
+
+  invalidateAuthCache(userId);
+  return sanitizeUserProfile(updated);
+}
+
+/**
+ * Logika Bisnis: Ganti Password Pengguna Aktif (wajib verifikasi kata sandi lama untuk semua peran)
+ */
+export async function updatePassword(userId, { password_lama, password_baru }) {
+  if (!password_baru || String(password_baru).length < 6) {
+    throw new BadRequest('Password baru minimal 6 karakter');
+  }
+
+  await verifyCurrentUserPassword(userId, password_lama);
 
   const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
     password: String(password_baru),

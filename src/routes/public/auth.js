@@ -1,5 +1,5 @@
 import { loginUser } from '../../services/auth/login.js';
-import { getProfil, updateProfil, updatePassword, registerOwner } from '../../services/auth/profil.js';
+import { getProfil, updateProfil, updateEmail, updatePassword, registerOwner } from '../../services/auth/profil.js';
 import {
   acceptKasirInvite,
   getKasirInviteDetails,
@@ -126,7 +126,16 @@ export default async function authRoutes(app) {
     return ok(reply, result, 'Profil pengguna berhasil diperbarui');
   });
 
-  // 5. PUT /api/auth/password (Guard: authenticate)
+  // 5. PUT /api/auth/email (Guard: authenticate)
+  app.put('/auth/email', {
+    schema: authSchema.updateEmail,
+    preHandler: [authenticate],
+  }, async (req, reply) => {
+    const result = await updateEmail(req.user.id, req.body);
+    return ok(reply, result, 'Email akun berhasil diperbarui');
+  });
+
+  // 6. PUT /api/auth/password (Guard: authenticate)
   app.put('/auth/password', {
     schema: authSchema.updatePassword,
     preHandler: [authenticate],
