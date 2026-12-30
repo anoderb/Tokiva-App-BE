@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { NotFound, BadRequest } from '../../utils/errors.js';
 import { buildSignedHfProxyPath } from '../../routes/public/media-proxy-guard.js';
+import { buildStorageProxyPath } from '../../utils/media-url.js';
 import {
   buildHfSamplePath,
   isProtectedStagingPath,
@@ -74,10 +75,7 @@ export async function listSampel({ kelas_id, terverifikasi, status, sumber, loka
         if (row.lokasi_simpan === 'huggingface' && row.hf_path) {
           fotoUrl = buildSignedHfProxyPath(row.hf_path);
         } else if (row.path_supabase) {
-          const { data: signed } = await supabaseAdmin.storage
-            .from('dataset-raw-temp')
-            .createSignedUrl(row.path_supabase, 3600);
-          fotoUrl = signed?.signedUrl || null;
+          fotoUrl = buildStorageProxyPath('dataset-raw-temp', row.path_supabase);
         }
       }
       return {

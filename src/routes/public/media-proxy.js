@@ -26,7 +26,7 @@ export {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const RESEARCH_POS_DIR = path.resolve(__dirname, '../../../kaggle/kernel-output/Research_POS');
-const ALLOWED_STORAGE_BUCKETS = new Set(['aset-aplikasi', 'ai-models']);
+const ALLOWED_STORAGE_BUCKETS = new Set(['aset-aplikasi', 'ai-models', 'dataset-raw-temp']);
 
 function inferMediaContentType(filePath, blobType) {
   if (blobType && blobType !== 'application/octet-stream') return blobType;

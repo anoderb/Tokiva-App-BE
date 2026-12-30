@@ -1,3 +1,5 @@
+import { sanitizeMediaUrlsInPayload } from './media-url.js';
+
 /**
  * Helper Standar Respons JSON Tokiva POS
  */
@@ -6,7 +8,7 @@ export function ok(reply, data = null, message = 'Berhasil', statusCode = 200) {
   const payload = {
     success: true,
     message,
-    data,
+    data: sanitizeMediaUrlsInPayload(data),
   };
   return reply.status(statusCode).send(payload);
 }

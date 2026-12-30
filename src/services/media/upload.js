@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { BadRequest } from '../../utils/errors.js';
+import { buildStorageProxyPath } from '../../utils/media-url.js';
 
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const ALLOWED_FOLDERS = new Set(['produk', 'toko', 'qris', 'nota', 'avatar']);
@@ -36,14 +37,12 @@ export async function uploadMediaGambar(tokoId, { buffer, mimetype, filename, fo
     throw new BadRequest(`Gagal mengunggah media: ${uploadErr.message}`);
   }
 
-  const { data: pubData } = supabaseAdmin.storage
-    .from('aset-aplikasi')
-    .getPublicUrl(storagePath);
+  const proxyUrl = buildStorageProxyPath('aset-aplikasi', storagePath);
 
   return {
     bucket: 'aset-aplikasi',
     path: storagePath,
-    url: pubData.publicUrl,
+    url: proxyUrl,
     mimetype,
     size: buffer.length,
   };

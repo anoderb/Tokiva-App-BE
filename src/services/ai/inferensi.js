@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { BadRequest } from '../../utils/errors.js';
+import { buildStorageProxyPath } from '../../utils/media-url.js';
 import { jadikanDataLatihDariLog } from './inferensi-promote.js';
 
 export { jadikanDataLatihDariLog };
@@ -145,9 +146,8 @@ export async function listLogInferensi(tokoId, { butuh_koreksi, versi_model, lim
     (data || []).map(async (row) => {
       const rawPath = row.foto_cuplikan || null;
       let fotoUrl = rawPath;
-      if (fotoUrl && !fotoUrl.startsWith('http') && !fotoUrl.startsWith('data:')) {
-        const { data: signData } = await supabaseAdmin.storage.from('dataset-raw-temp').createSignedUrl(fotoUrl, 3600);
-        fotoUrl = signData?.signedUrl || fotoUrl;
+      if (fotoUrl && !fotoUrl.startsWith('http') && !fotoUrl.startsWith('data:') && !fotoUrl.startsWith('/api/media/')) {
+        fotoUrl = buildStorageProxyPath('dataset-raw-temp', fotoUrl) || fotoUrl;
       }
       const produkAsli = row.produk_asli
         ? {
