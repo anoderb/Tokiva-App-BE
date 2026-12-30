@@ -22,6 +22,33 @@ export {
 
 let ensuredExperimentModels = false;
 
+async function loadModelStorageJson(urlOrPath, fallbackStoragePath) {
+  let storagePath = fallbackStoragePath;
+  if (urlOrPath) {
+    const m = String(urlOrPath).match(/\/ai-models\/([^?#]+)/i);
+    if (m?.[1]) storagePath = decodeURIComponent(m[1]);
+  }
+  if (storagePath) {
+    try {
+      const { data, error } = await supabaseAdmin.storage.from('ai-models').download(storagePath);
+      if (!error && data) {
+        return JSON.parse(await data.text());
+      }
+    } catch {
+      // fallback ke fetch URL di bawah
+    }
+  }
+  if (urlOrPath && /^https?:\/\//i.test(String(urlOrPath))) {
+    try {
+      const res = await fetch(urlOrPath);
+      if (res.ok) return await res.json();
+    } catch {
+      // abaikan error unduhan
+    }
+  }
+  return null;
+}
+
 /**
  * Ambil Model AI MobileNet yang Sedang Aktif untuk Inferensi Client TFJS di Kasir
  */
@@ -42,9 +69,8 @@ export async function getModelAktif() {
     const classUrl =
       activeModel.path_label ||
       `${config.supabase.url}/storage/v1/object/public/ai-models/${activeModel.versi}/class.json`;
-    const res = await fetch(classUrl);
-    if (res.ok) {
-      const classMap = await res.json();
+    const classMap = await loadModelStorageJson(classUrl, `${activeModel.versi}/class.json`);
+    if (classMap) {
       labels = parseClassLabels(classMap);
     }
   } catch {
@@ -88,7 +114,23 @@ export async function listModels() {
   const research = needsResearchFallback ? await kaggleService.getResearchSummary().catch(() => null) : null;
   const thresholdCfg = getThresholdConfig();
 
-  return (data || []).map((row) => {
+  const modelsWithLabels = await Promise.all(
+    (data || []).map(async (row) => {
+      const classJsonUrl =
+        row.path_label ||
+        `${config.supabase.url}/storage/v1/object/public/ai-models/${row.versi}/class.json`;
+      let labels = [];
+      try {
+        const classMap = await loadModelStorageJson(classJsonUrl, `${row.versi}/class.json`);
+        if (classMap) labels = parseClassLabels(classMap);
+      } catch {
+        labels = [];
+      }
+      return { row, classJsonUrl, labels };
+    })
+  );
+
+  return modelsWithLabels.map(({ row, classJsonUrl, labels }) => {
     const isCbam =
       String(row.arsitektur || '').toLowerCase().includes('cbam') ||
       String(row.nama_model || '').toLowerCase().includes('cbam') ||
@@ -123,9 +165,6 @@ export async function listModels() {
     const modelJsonUrl =
       row.path_model_json ||
       `${config.supabase.url}/storage/v1/object/public/ai-models/${row.versi}/model.json`;
-    const classJsonUrl =
-      row.path_label ||
-      `${config.supabase.url}/storage/v1/object/public/ai-models/${row.versi}/class.json`;
 
     return {
       ...row,
@@ -133,6 +172,8 @@ export async function listModels() {
       class_json_url: classJsonUrl,
       model_url: modelJsonUrl,
       labels_url: classJsonUrl,
+      daftar_kelas: labels,
+      labels,
       confidence_threshold: Number((thresholdCfg.high_threshold / 100).toFixed(2)),
       ringkasan_training: ringkasan,
     };
@@ -182,9 +223,8 @@ export async function activateModel(versiOrId, versiOverride = null) {
       const classUrl =
         updated.path_label ||
         `${config.supabase.url}/storage/v1/object/public/ai-models/${updated.versi}/class.json`;
-      const clsRes = await fetch(classUrl);
-      if (clsRes.ok) {
-        const parsed = await clsRes.json();
+      const parsed = await loadModelStorageJson(classUrl, `${updated.versi}/class.json`);
+      if (parsed) {
         const trainedLabels = parseClassLabels(parsed);
         await promoteTrainedEmbeddings(updated.versi, trainedLabels);
       }
