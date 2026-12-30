@@ -1,5 +1,6 @@
 import { loginUser } from '../../services/auth/login.js';
 import { getProfil, updateProfil, updateEmail, updatePassword, registerOwner } from '../../services/auth/profil.js';
+import { isRegistrasiTerbuka } from '../../services/admin/pengaturan.js';
 import {
   acceptKasirInvite,
   getKasirInviteDetails,
@@ -37,6 +38,17 @@ export default async function authRoutes(app) {
     const result = await loginUser(req.body);
     reply.setCookie(COOKIE_NAME, result.token.access_token, cookieOptions);
     return ok(reply, result, 'Login berhasil');
+  });
+
+  // 1b. GET /api/auth/register-status (Publik - cek apakah pendaftaran toko dibuka)
+  app.get('/auth/register-status', {
+    schema: {
+      tags: ['Public'],
+      summary: 'Periksa status ketersediaan pendaftaran toko mandiri',
+    },
+  }, async (_req, reply) => {
+    const registrasi_terbuka = await isRegistrasiTerbuka();
+    return ok(reply, { registrasi_terbuka });
   });
 
   // 2. POST /api/auth/register

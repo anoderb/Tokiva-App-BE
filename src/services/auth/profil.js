@@ -1,7 +1,8 @@
 import { supabaseAdmin, supabaseAuth } from '../../lib/supabase.js';
-import { BadRequest, Conflict, NotFound, Unauthorized } from '../../utils/errors.js';
+import { BadRequest, Conflict, Forbidden, NotFound, Unauthorized } from '../../utils/errors.js';
 import { invalidateAuthCache } from '../../plugins/auth.js';
 import { createTokoDanOwner } from '../admin/platform.js';
+import { isRegistrasiTerbuka } from '../admin/pengaturan.js';
 import { sendVerificationEmail } from './verification.js';
 
 function sanitizeUserProfile(profile) {
@@ -166,6 +167,11 @@ export async function updatePassword(userId, { password_lama, password_baru }) {
  * Logika Bisnis: Registrasi Mandiri Toko & Akun Owner Baru (dengan verifikasi email Resend)
  */
 export async function registerOwner(payload) {
+  const registrasiTerbuka = await isRegistrasiTerbuka();
+  if (!registrasiTerbuka) {
+    throw new Forbidden('Pendaftaran toko baru saat ini sedang ditutup oleh Administrator.');
+  }
+
   const {
     nama_toko,
     telepon,

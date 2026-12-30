@@ -167,5 +167,20 @@ export const adminSchema = {
       },
     },
   },
+  getPengaturanPlatform: {
+    tags: ['Admin Platform'],
+    summary: 'Ambil pengaturan global platform (mis. status registrasi mandiri)',
+  },
+  updatePengaturanPlatform: {
+    tags: ['Admin Platform'],
+    summary: 'Perbarui pengaturan global platform',
+    body: {
+      type: 'object',
+      required: ['registrasi_terbuka'],
+      properties: {
+        registrasi_terbuka: { type: 'boolean' },
+      },
+    },
+  },
 };
 
