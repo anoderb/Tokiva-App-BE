@@ -38,6 +38,25 @@ function inferMediaContentType(filePath, blobType) {
   return blobType || 'application/octet-stream';
 }
 
+const storageMediaSchema = {
+  querystring: {
+    type: 'object',
+    properties: {
+      url: { type: 'string', maxLength: 1024 },
+      path: { type: 'string', maxLength: 512 },
+      exp: { type: 'string', maxLength: 32 },
+      sig: { type: 'string', maxLength: 128 },
+    },
+  },
+  params: {
+    type: 'object',
+    properties: {
+      bucket: { type: 'string', enum: [...ALLOWED_STORAGE_BUCKETS] },
+      '*': { type: 'string', maxLength: 512 },
+    },
+  },
+};
+
 const mediaQuerySchema = {
   querystring: {
     type: 'object',
@@ -181,7 +200,7 @@ export default async function mediaProxyRoutes(app) {
 
   app.get(
     '/media/storage/:bucket/*',
-    { preHandler: [authenticateMediaRequest] },
+    { schema: storageMediaSchema, preHandler: [authenticateMediaRequest] },
     async (req, reply) => {
       const bucket = String(req.params?.bucket || '').trim();
       if (!ALLOWED_STORAGE_BUCKETS.has(bucket)) {
