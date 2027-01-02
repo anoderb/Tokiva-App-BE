@@ -140,16 +140,20 @@ async function fetchPromotedLogPaths(rows) {
         .filter((p) => typeof p === 'string' && p.length > 0 && !p.startsWith('data:'))
     ),
   ];
-  const promoted = new Set();
+  const promoted = new Map();
   const CHUNK_SIZE = 300;
   for (let i = 0; i < rawPaths.length; i += CHUNK_SIZE) {
     const chunk = rawPaths.slice(i, i + CHUNK_SIZE);
     const { data: existingSamples } = await supabaseAdmin
       .from('ai_sampel')
-      .select('path_supabase')
+      .select('path_supabase, terverifikasi')
       .in('path_supabase', chunk);
     for (const s of existingSamples || []) {
-      if (s.path_supabase) promoted.add(s.path_supabase);
+      if (!s.path_supabase) continue;
+      const prev = promoted.get(s.path_supabase);
+      promoted.set(s.path_supabase, {
+        terverifikasi: Boolean(prev?.terverifikasi || s.terverifikasi),
+      });
     }
   }
   return promoted;
@@ -247,6 +251,7 @@ export async function listLogInferensi(
   const items = (data || []).map((row) => {
     const rawPath = row.foto_cuplikan || null;
     const mappedKelas = resolveProdukKelas(row.produk_asli);
+    const sampleStatus = rawPath ? promotedPaths.get(rawPath) : null;
     const produkAsli = row.produk_asli
       ? {
           ...row.produk_asli,
@@ -258,7 +263,8 @@ export async function listLogInferensi(
       produk_asli: produkAsli,
       foto_cuplikan: resolveInferensiFotoUrl(rawPath),
       raw_foto_path: rawPath,
-      sudah_jadi_sampel: Boolean(rawPath && promotedPaths.has(rawPath)),
+      sudah_jadi_sampel: Boolean(sampleStatus),
+      sampel_terverifikasi: Boolean(sampleStatus?.terverifikasi),
       kelas_prediksi: row.kelas,
       dibuat_pada: row.waktu,
     };

@@ -211,7 +211,7 @@ export const aiAdminSchema = {
       properties: {
         log_ids: { type: 'array', minItems: 1, items: { type: 'string' } },
         kelas_id: { type: 'string' },
-        terverifikasi: { type: 'boolean', default: true },
+        terverifikasi: { type: 'boolean', default: false },
       },
     },
   },

@@ -54,6 +54,7 @@ export async function syncDatasetToHuggingFace({
         kelas:kelas_id(id, kode_kelas, target_foto)
       `)
       .eq('terverifikasi', true)
+      .neq('lokasi_simpan', 'huggingface')
       .is('hf_commit', null)
       .limit(perFetchLimit);
 

@@ -132,7 +132,9 @@ export default async function adminAiDatasetRoutes(app) {
     return ok(
       reply,
       data,
-      'Log inferensi berhasil ditambahkan ke dataset terverifikasi (siap sinkronisasi HF)'
+      data?.terverifikasi
+        ? 'Log inferensi berhasil ditambahkan ke dataset terverifikasi'
+        : 'Log inferensi berhasil dikirim ke antrean Validasi & Kurasi'
     );
   });
 
@@ -144,7 +146,7 @@ export default async function adminAiDatasetRoutes(app) {
       return ok(
         reply,
         data,
-        `${data.jumlah_berhasil} log berhasil ditambahkan ke dataset terverifikasi`
+        `${data.jumlah_berhasil} cuplikan berhasil dikirim ke antrean Validasi & Kurasi`
       );
     }
   );

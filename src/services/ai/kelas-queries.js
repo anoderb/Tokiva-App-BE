@@ -42,10 +42,13 @@ export async function listKelasAI({ search, status, kategori, limit = 100, page 
           .from('ai_sampel')
           .select('hf_path, path_supabase, lokasi_simpan')
           .eq('kelas_id', kid)
+          .eq('terverifikasi', true)
           .limit(1);
         const s = sRows?.[0];
         if (s?.hf_path) {
           sampleCoverMap[kid] = buildSignedHfProxyPath(s.hf_path);
+        } else if (s?.path_supabase) {
+          sampleCoverMap[kid] = buildStorageProxyPath('dataset-raw-temp', s.path_supabase);
         }
       })
     );
@@ -53,6 +56,7 @@ export async function listKelasAI({ search, status, kategori, limit = 100, page 
 
   const items = rows.map((row) => ({
     ...row,
+    jml_terverifikasi: Number(row.jml_supabase ?? 0),
     foto_url: row.master?.foto_url || sampleCoverMap[row.id] || null,
     sku: row.master?.sku || row.kode_kelas?.toUpperCase() || '-',
   }));
@@ -84,6 +88,7 @@ export async function getDetailKelasAI(id) {
     .from('ai_sampel')
     .select('*')
     .eq('kelas_id', kelas.id)
+    .eq('terverifikasi', true)
     .order('dibuat_pada', { ascending: false })
     .limit(250);
 

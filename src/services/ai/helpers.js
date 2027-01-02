@@ -144,35 +144,51 @@ export async function recountKelasMetrics(kelasIds) {
   await Promise.all(
     uniqueIds.map(async (kId) => {
       const [
-        { count: totalCount },
-        { count: sbCount },
-        { count: hfCount },
+        { count: verifiedTotalCount },
+        { count: verifiedSbCount },
+        { count: verifiedHfCount },
+        { count: pendingCount },
         { data: kelasRow },
       ] = await Promise.all([
-        supabaseAdmin.from('ai_sampel').select('id', { count: 'exact', head: true }).eq('kelas_id', kId),
         supabaseAdmin
           .from('ai_sampel')
           .select('id', { count: 'exact', head: true })
           .eq('kelas_id', kId)
-          .eq('lokasi_simpan', 'supabase'),
+          .eq('terverifikasi', true),
         supabaseAdmin
           .from('ai_sampel')
           .select('id', { count: 'exact', head: true })
           .eq('kelas_id', kId)
+          .eq('terverifikasi', true)
+          .neq('lokasi_simpan', 'huggingface'),
+        supabaseAdmin
+          .from('ai_sampel')
+          .select('id', { count: 'exact', head: true })
+          .eq('kelas_id', kId)
+          .eq('terverifikasi', true)
           .eq('lokasi_simpan', 'huggingface'),
+        supabaseAdmin
+          .from('ai_sampel')
+          .select('id', { count: 'exact', head: true })
+          .eq('kelas_id', kId)
+          .eq('terverifikasi', false),
         supabaseAdmin.from('ai_kelas').select('target_foto').eq('id', kId).maybeSingle(),
       ]);
 
-      const totalFoto = totalCount || 0;
-      const jmlSupabase = sbCount || 0;
-      const jmlHf = hfCount || 0;
+      // Hanya sampel terverifikasi & terkurasi yang dihitung sebagai dataset resmi (SB + HF)
+      const totalFoto = verifiedTotalCount || 0;
+      const jmlSupabase = verifiedSbCount || 0;
+      const jmlHf = verifiedHfCount || 0;
+      const jmlPending = pendingCount || 0;
       const target = Number(kelasRow?.target_foto || 100);
 
       let statusBaru = 'Kurang Data';
       if (jmlHf >= target) {
         statusBaru = 'Siap Training';
       } else if (totalFoto >= target) {
-        statusBaru = 'Siap Verifikasi';
+        statusBaru = 'Siap Sync HF';
+      } else if (totalFoto === 0 && jmlPending > 0) {
+        statusBaru = 'Menunggu Verifikasi';
       }
 
       await supabaseAdmin

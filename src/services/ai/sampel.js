@@ -320,9 +320,13 @@ export async function verifikasiSampel({ sampel_ids = [], terverifikasi, status 
     .from('ai_sampel')
     .update({ terverifikasi: verifiedBool })
     .in('id', sampel_ids)
-    .select('id, nama_file, terverifikasi');
+    .select('id, kelas_id, nama_file, terverifikasi');
 
   if (error) throw error;
+  const affectedKelas = new Set((data || []).map((r) => r.kelas_id).filter(Boolean));
+  if (affectedKelas.size > 0) {
+    await recountKelasMetrics(affectedKelas);
+  }
   return { jumlah_diperbarui: (data || []).length, items: data || [] };
 }
 

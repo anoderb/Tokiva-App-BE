@@ -55,7 +55,7 @@ async function resolveTargetKelasForLog(logRow, overrideKelasId = null) {
  */
 export async function jadikanDataLatihDariLog(
   logId,
-  { kelas_id = null, terverifikasi = true } = {}
+  { kelas_id = null, terverifikasi = false } = {}
 ) {
   const { data: logRow, error: lErr } = await supabaseAdmin
     .from('ai_log_inferensi')
@@ -115,7 +115,7 @@ export async function jadikanDataLatihDariLog(
 export async function jadikanDataLatihDariLogBatch({
   log_ids = [],
   kelas_id = null,
-  terverifikasi = true,
+  terverifikasi = false,
 } = {}) {
   const uniqueIds = [...new Set((log_ids || []).filter(Boolean))];
   if (uniqueIds.length === 0) {
