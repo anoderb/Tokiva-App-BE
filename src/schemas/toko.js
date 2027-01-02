@@ -16,6 +16,7 @@ export const tokoSchema = {
         kota: { type: 'string' },
         logo_url: { type: ['string', 'null'] },
         tema_warna: { type: ['string', 'null'] },
+        wajib_shift_owner: { type: 'boolean' },
       },
     },
   },

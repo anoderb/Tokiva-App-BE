@@ -9,9 +9,11 @@ import { transaksiSchema } from '../../schemas/transaksi.js';
 import { ok } from '../../utils/response.js';
 
 export default async function kasirTransaksiRoutes(app) {
-  // 1. Checkout POS Kasir
+  // 1. Checkout POS Kasir / Owner
   app.post('/transaksi', { schema: transaksiSchema.checkout }, async (req, reply) => {
-    const data = await checkoutTransaksi(req.toko_id, req.pengguna.id, req.body);
+    const data = await checkoutTransaksi(req.toko_id, req.pengguna.id, req.body, {
+      peranPengguna: req.pengguna?.peran,
+    });
     return ok(reply, data, 'Transaksi berhasil diproses', 201);
   });
 

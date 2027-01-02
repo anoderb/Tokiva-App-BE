@@ -55,6 +55,9 @@ export async function updateProfilToko(tokoId, payload) {
       updateFields.tema_warna = rawHex.toUpperCase();
     }
   }
+  if (payload.wajib_shift_owner !== undefined) {
+    updateFields.wajib_shift_owner = Boolean(payload.wajib_shift_owner);
+  }
 
   const { data, error } = await supabaseAdmin
     .from('toko')

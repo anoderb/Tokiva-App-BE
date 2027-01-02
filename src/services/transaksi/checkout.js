@@ -19,7 +19,7 @@ import {
 /**
  * Mesin Checkout POS Kasir (dengan agregasi stok duplikat produk_id & operasi atomik)
  */
-export async function checkoutTransaksi(tokoId, kasirId, payload) {
+export async function checkoutTransaksi(tokoId, kasirId, payload, { peranPengguna = 'kasir' } = {}) {
   if (!tokoId) {
     throw new BadRequest('Konteks toko wajib tersedia pada sesi kasir');
   }
@@ -41,11 +41,36 @@ export async function checkoutTransaksi(tokoId, kasirId, payload) {
     throw new BadRequest('Keranjang belanja kasir masih kosong');
   }
 
-  // 1. Tentukan Shift Aktif Kasir
-  let activeShiftId = inputShiftId;
+  // 1. Cek kebijakan wajib buka shift & tentukan Shift Aktif
+  const { data: tokoRow } = await supabaseAdmin
+    .from('toko')
+    .select('wajib_shift_owner')
+    .eq('id', tokoId)
+    .maybeSingle();
+
+  const isOwnerRole = peranPengguna === 'owner' || peranPengguna === 'superadmin';
+  const wajibShiftOwner = tokoRow?.wajib_shift_owner ?? true;
+  const shiftWajibUntukTransaksi = !isOwnerRole || Boolean(wajibShiftOwner);
+
+  let activeShiftId = null;
+  if (inputShiftId) {
+    const { data: shiftRow } = await supabaseAdmin
+      .from('shift_kasir')
+      .select('id, status')
+      .eq('id', inputShiftId)
+      .eq('toko_id', tokoId)
+      .maybeSingle();
+    if (shiftRow?.status === 'buka') {
+      activeShiftId = shiftRow.id;
+    }
+  }
   if (!activeShiftId) {
     const shiftAktif = await getShiftAktif(tokoId, kasirId);
     if (shiftAktif) activeShiftId = shiftAktif.id;
+  }
+
+  if (shiftWajibUntukTransaksi && !activeShiftId) {
+    throw new BadRequest('Shift belum dibuka. Buka shift terlebih dahulu sebelum melakukan transaksi.');
   }
 
   // 2. Ambil seluruh data produk unik yang ada di keranjang belanja
