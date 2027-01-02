@@ -201,4 +201,42 @@ export const aiAdminSchema = {
     params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
     body: { type: 'object', additionalProperties: true },
   },
+  jadikanSampelBatch: {
+    tags: ['AI Inferensi'],
+    summary: 'Konversi batch log inferensi menjadi sampel dataset terverifikasi',
+    body: {
+      type: 'object',
+      required: ['log_ids'],
+      additionalProperties: true,
+      properties: {
+        log_ids: { type: 'array', minItems: 1, items: { type: 'string' } },
+        kelas_id: { type: 'string' },
+        terverifikasi: { type: 'boolean', default: true },
+      },
+    },
+  },
+  koreksiLogInferensi: {
+    tags: ['AI Inferensi'],
+    summary: 'Koreksi status dan produk asli pada log inferensi yang salah deteksi',
+    params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+    body: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        kelas_id: { type: 'string' },
+        butuh_koreksi: { type: 'boolean', default: true },
+      },
+    },
+  },
+  deleteLogInferensiBatch: {
+    tags: ['AI Inferensi'],
+    summary: 'Hapus batch log inferensi kasir',
+    body: {
+      type: 'object',
+      required: ['log_ids'],
+      properties: {
+        log_ids: { type: 'array', minItems: 1, items: { type: 'string' } },
+      },
+    },
+  },
 };

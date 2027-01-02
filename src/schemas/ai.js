@@ -186,11 +186,27 @@ export const aiSchema = {
     summary: 'Audit riwayat inferensi kasir dan evaluasi akurasi',
     querystring: {
       type: 'object',
+      additionalProperties: true,
       properties: {
         butuh_koreksi: { type: 'boolean' },
         versi_model: { type: 'string' },
+        kelas_id: { type: 'string', format: 'uuid' },
         limit: { type: 'integer', default: 50 },
         page: { type: 'integer', default: 1 },
+      },
+    },
+  },
+  ringkasanLogInferensiProduk: {
+    tags: ['AI Inferensi'],
+    summary: 'Ringkasan audit log inferensi dikelompokkan per produk',
+    querystring: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        butuh_koreksi: { type: 'boolean' },
+        versi_model: { type: 'string' },
+        kelas_id: { type: 'string', format: 'uuid' },
+        search: { type: 'string' },
       },
     },
   },

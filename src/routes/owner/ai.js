@@ -4,6 +4,7 @@ import { uploadBurstSampel } from '../../services/ai/sampel.js';
 import {
   catatLogInferensi,
   listLogInferensi,
+  getRingkasanLogInferensiPerProduk,
   getRingkasanAkurasi,
 } from '../../services/ai/inferensi.js';
 import {
@@ -55,6 +56,15 @@ export default async function ownerAiRoutes(app) {
     const data = await listLogInferensi(req.toko_id, req.query);
     return ok(reply, data);
   });
+
+  app.get(
+    '/ai/log-inferensi/ringkasan-produk',
+    { schema: aiSchema.ringkasanLogInferensiProduk },
+    async (req, reply) => {
+      const data = await getRingkasanLogInferensiPerProduk(req.toko_id, req.query);
+      return ok(reply, data);
+    }
+  );
 
   app.get('/ai/ringkasan-akurasi', { schema: aiSchema.ringkasanAkurasi }, async (req, reply) => {
     const data = await getRingkasanAkurasi(req.toko_id, req.query);

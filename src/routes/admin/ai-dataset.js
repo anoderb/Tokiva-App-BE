@@ -20,8 +20,12 @@ import { syncDatasetToHuggingFace, getDatasetStats } from '../../services/ai/hug
 import {
   catatLogInferensi,
   listLogInferensi,
+  getRingkasanLogInferensiPerProduk,
   getRingkasanAkurasi,
   jadikanDataLatihDariLog,
+  jadikanDataLatihDariLogBatch,
+  koreksiLogInferensi,
+  deleteLogInferensiBatch,
 } from '../../services/ai/inferensi.js';
 import { aiSchema } from '../../schemas/ai.js';
 import { ok } from '../../utils/response.js';
@@ -111,6 +115,14 @@ export default async function adminAiDatasetRoutes(app) {
     return ok(reply, await listLogInferensi(null, req.query));
   });
 
+  app.get(
+    '/ai/log-inferensi/ringkasan-produk',
+    { schema: aiSchema.ringkasanLogInferensiProduk },
+    async (req, reply) => {
+      return ok(reply, await getRingkasanLogInferensiPerProduk(null, req.query));
+    }
+  );
+
   app.get('/ai/ringkasan-akurasi', { schema: aiSchema.ringkasanAkurasi }, async (req, reply) => {
     return ok(reply, await getRingkasanAkurasi(null, req.query));
   });
@@ -123,4 +135,35 @@ export default async function adminAiDatasetRoutes(app) {
       'Log inferensi berhasil ditambahkan ke dataset terverifikasi (siap sinkronisasi HF)'
     );
   });
+
+  app.post(
+    '/ai/log-inferensi/jadikan-sampel-batch',
+    { schema: aiSchema.jadikanSampelBatch },
+    async (req, reply) => {
+      const data = await jadikanDataLatihDariLogBatch(req.body || {});
+      return ok(
+        reply,
+        data,
+        `${data.jumlah_berhasil} log berhasil ditambahkan ke dataset terverifikasi`
+      );
+    }
+  );
+
+  app.put(
+    '/ai/log-inferensi/:id/koreksi',
+    { schema: aiSchema.koreksiLogInferensi },
+    async (req, reply) => {
+      const data = await koreksiLogInferensi(req.params.id, req.body || {});
+      return ok(reply, data, 'Status log inferensi berhasil diperbarui');
+    }
+  );
+
+  app.post(
+    '/ai/log-inferensi/hapus-batch',
+    { schema: aiSchema.deleteLogInferensiBatch },
+    async (req, reply) => {
+      const data = await deleteLogInferensiBatch(req.body || {});
+      return ok(reply, data, `${data.jumlah_dihapus} log inferensi berhasil dihapus`);
+    }
+  );
 }
