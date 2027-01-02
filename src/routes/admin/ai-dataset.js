@@ -11,6 +11,7 @@ import {
 import {
   uploadBurstSampel,
   listSampel,
+  getRingkasanSampelPerKelas,
   verifikasiSampel,
   deleteSampelBatch,
   ubahKelasSampel,
@@ -71,6 +72,14 @@ export default async function adminAiDatasetRoutes(app) {
   app.get('/ai/sampel', { schema: aiSchema.listSampel }, async (req, reply) => {
     return ok(reply, await listSampel(req.query));
   });
+
+  app.get(
+    '/ai/sampel/ringkasan-kelas',
+    { schema: aiSchema.ringkasanSampelKelas },
+    async (req, reply) => {
+      return ok(reply, await getRingkasanSampelPerKelas(req.query));
+    }
+  );
 
   app.post('/ai/sampel/verifikasi', { schema: aiSchema.verifikasiSampel }, async (req, reply) => {
     return ok(reply, await verifikasiSampel(req.body), 'Sampel foto berhasil diverifikasi');

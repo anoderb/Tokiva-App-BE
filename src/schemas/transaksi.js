@@ -24,6 +24,24 @@ export const transaksiSchema = {
         uang_muka: { type: 'number', minimum: 0, default: 0 },
         alokasi_bayar_bon: { type: 'number', minimum: 0, nullable: true },
         qris_ref: { type: 'string', nullable: true },
+        ai_logs: {
+          type: 'array',
+          nullable: true,
+          items: {
+            type: 'object',
+            additionalProperties: true,
+            properties: {
+              versi_model: { type: 'string' },
+              prediksi_kelas_id: { type: 'string' },
+              skor_yakin: { type: 'number', minimum: 0, maximum: 100 },
+              diterima_kasir: { type: 'boolean' },
+              produk_id_asli: { type: 'string', nullable: true },
+              butuh_koreksi: { type: 'boolean' },
+              foto_cuplikan: { type: 'string', nullable: true },
+              metode_deteksi: { type: 'string', enum: ['softmax', 'embedding'] },
+            },
+          },
+        },
         items: {
           type: 'array',
           minItems: 1,

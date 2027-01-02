@@ -240,4 +240,83 @@ describe('Black-Box Equivalence Partitioning Backend Core Features', () => {
       supabaseAdmin.from = origFrom;
     }
   });
+
+  it('Deferred Post-Checkout AI Inference Log: tercatat hanya saat transaksi berhasil dibayar', async () => {
+    const origFrom = supabaseAdmin.from;
+    const origRpc = supabaseAdmin.rpc;
+    const insertedAiLogs = [];
+
+    try {
+      // 1. Checkout gagal (uang diterima < total) tidak boleh menulis ke ai_log_inferensi
+      supabaseAdmin.from = (table) => createChain(async (ctx) => {
+        if (table === 'ai_log_inferensi' && ctx.op === 'insert') {
+          insertedAiLogs.push(ctx.payload);
+          return { data: { id: 'log-err' }, error: null };
+        }
+        if (table === 'produk') {
+          return {
+            data: [{ id: 'prod-1', nama: 'Indomie Goreng', satuan_dasar: 'pcs', harga_jual: 3500, harga_modal: 2800, stok: 20, aktif: true, produk_satuan: [] }],
+            error: null,
+          };
+        }
+        if (table === 'shift_kasir') {
+          return { data: { id: 'shift-1', status: 'terbuka', kasir_id: 'kasir-1', total_tunai: 0, total_qris: 0, total_kas_bon: 0, jumlah_transaksi: 0 }, error: null };
+        }
+        return { data: null, error: null };
+      });
+
+      await assert.rejects(
+        () => checkoutTransaksi('toko-1', 'kasir-1', {
+          shift_id: 'shift-1',
+          metode_bayar: 'tunai',
+          uang_diterima: 1000,
+          items: [{ produk_id: 'prod-1', jumlah: 1, metode_input: 'ai_kamera' }],
+          ai_logs: [{ prediksi_kelas_id: 'kelas-1', produk_id_asli: 'prod-1', skor_yakin: 0.91, diterima_kasir: true, butuh_koreksi: false }],
+        }),
+        (e) => e.statusCode === 400
+      );
+      assert.equal(insertedAiLogs.length, 0);
+
+      // 2. Checkout berhasil -> ai_logs diproses setelah status transaksi selesai
+      supabaseAdmin.rpc = async () => ({ data: [{ id: 'tx-ok', nomor_struk: 'TRX-001', total_akhir: 3500, kembalian: 1500, status: 'selesai' }], error: null });
+      supabaseAdmin.from = (table) => createChain(async (ctx) => {
+        if (table === 'ai_log_inferensi' && ctx.op === 'insert') {
+          insertedAiLogs.push(ctx.payload);
+          return { data: { id: `log-${insertedAiLogs.length}`, ...ctx.payload }, error: null };
+        }
+        if (table === 'produk') {
+          return {
+            data: [{ id: 'prod-1', nama: 'Indomie Goreng', satuan_dasar: 'pcs', harga_jual: 3500, harga_modal: 2800, stok: 20, aktif: true, produk_satuan: [] }],
+            error: null,
+          };
+        }
+        if (table === 'shift_kasir') {
+          return { data: { id: 'shift-1', status: 'terbuka', kasir_id: 'kasir-1', total_tunai: 0, total_qris: 0, total_kas_bon: 0, jumlah_transaksi: 0 }, error: null };
+        }
+        if (table === 'transaksi') {
+          return { data: { id: 'tx-ok', no_transaksi: 'TRX-001', total_akhir: 3500, kembalian: 1500, status: 'selesai', transaksi_item: [] }, error: null };
+        }
+        return { data: null, error: null };
+      });
+
+      const res = await checkoutTransaksi('toko-1', 'kasir-1', {
+        shift_id: 'shift-1',
+        metode_bayar: 'tunai',
+        uang_diterima: 5000,
+        items: [{ produk_id: 'prod-1', jumlah: 1, metode_input: 'ai_kamera' }],
+        ai_logs: [
+          { prediksi_kelas_id: 'kelas-1', produk_id_asli: 'prod-1', skor_yakin: 91.5, diterima_kasir: true, butuh_koreksi: false, metode_deteksi: 'softmax' },
+          { prediksi_kelas_id: 'kelas-2', produk_id_asli: 'prod-2', skor_yakin: 86.0, diterima_kasir: false, butuh_koreksi: true, metode_deteksi: 'softmax' },
+        ],
+      });
+
+      assert.equal(res.logged_ai_count, 2);
+      assert.equal(insertedAiLogs.length, 2);
+      assert.equal(insertedAiLogs[0].diterima_kasir, true);
+      assert.equal(insertedAiLogs[1].butuh_koreksi, true);
+    } finally {
+      supabaseAdmin.from = origFrom;
+      supabaseAdmin.rpc = origRpc;
+    }
+  });
 });

@@ -8,6 +8,7 @@ import {
 } from '../../utils/atomic-db.js';
 import { getShiftAktif } from '../shift/buka-tutup.js';
 import { bayarPiutangFifo } from '../pelanggan/piutang.js';
+import { catatLogInferensi } from '../ai/inferensi.js';
 import {
   assertNonNegativeFinite,
   parseCheckoutPaymentInputs,
@@ -30,6 +31,7 @@ export async function checkoutTransaksi(tokoId, kasirId, payload) {
     diskon = 0,
     qris_ref,
     items = [],
+    ai_logs: aiLogs = [],
   } = payload;
 
   const { uangDiterima, splitTunai, splitQris, uangMukaBon, alokasiBayarBon } =
@@ -204,10 +206,25 @@ export async function checkoutTransaksi(tokoId, kasirId, payload) {
     });
   }
 
+  // 11. Catat Log Inferensi AI Kasir hanya setelah transaksi selesai dibayar
+  let loggedAiCount = 0;
+  if (Array.isArray(aiLogs) && aiLogs.length > 0) {
+    for (const logItem of aiLogs) {
+      if (!logItem || !logItem.prediksi_kelas_id) continue;
+      try {
+        await catatLogInferensi(tokoId, kasirId, logItem);
+        loggedAiCount += 1;
+      } catch (aiLogErr) {
+        console.error('Gagal mencatat log inferensi pasca-checkout:', aiLogErr?.message || aiLogErr);
+      }
+    }
+  }
+
   return {
     ...headerTransaksi,
     transaksi: headerTransaksi,
     detail: detailItems,
+    logged_ai_count: loggedAiCount,
     struk: {
       no_transaksi: headerTransaksi.no_transaksi,
       waktu: headerTransaksi.tgl_transaksi,

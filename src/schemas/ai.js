@@ -114,6 +114,22 @@ export const aiSchema = {
       },
     },
   },
+  ringkasanSampelKelas: {
+    tags: ['AI Dataset'],
+    summary: 'Ringkasan sampel foto dataset dikelompokkan per produk/kelas',
+    querystring: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        kelas_id: { type: 'string', format: 'uuid' },
+        terverifikasi: { type: 'boolean' },
+        status: { type: 'string' },
+        sumber: { type: 'string' },
+        lokasi_simpan: { type: 'string' },
+        search: { type: 'string' },
+      },
+    },
+  },
   verifikasiSampel: {
     tags: ['AI Dataset'],
     summary: 'Verifikasi sampel foto sebelum push ke Hugging Face Hub',
