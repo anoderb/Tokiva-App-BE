@@ -136,12 +136,18 @@ export function chunkArray(items = [], size = 40) {
  * Hitung ulang metrik (total_foto, jml_supabase, jml_hf, status) pada ai_kelas
  */
 export async function recountKelasMetrics(kelasIds) {
-  const uniqueIds = [...new Set([...(kelasIds || [])].filter(Boolean))];
-  if (uniqueIds.length === 0) return;
+  const isSingleString = typeof kelasIds === 'string';
+  const rawList = isSingleString
+    ? [kelasIds]
+    : Array.isArray(kelasIds) || kelasIds instanceof Set
+      ? [...kelasIds]
+      : [];
+  const uniqueIds = [...new Set(rawList.filter(Boolean))];
+  if (uniqueIds.length === 0) return isSingleString ? null : [];
 
   const nowIso = new Date().toISOString();
 
-  await Promise.all(
+  const results = await Promise.all(
     uniqueIds.map(async (kId) => {
       const [
         { count: verifiedTotalCount },
@@ -191,7 +197,7 @@ export async function recountKelasMetrics(kelasIds) {
         statusBaru = 'Menunggu Verifikasi';
       }
 
-      await supabaseAdmin
+      const { data: updated } = await supabaseAdmin
         .from('ai_kelas')
         .update({
           total_foto: totalFoto,
@@ -200,7 +206,21 @@ export async function recountKelasMetrics(kelasIds) {
           status: statusBaru,
           diubah_pada: nowIso,
         })
-        .eq('id', kId);
+        .eq('id', kId)
+        .select('id, kode_kelas, total_foto, jml_supabase, jml_hf, status')
+        .maybeSingle();
+
+      return (
+        updated || {
+          id: kId,
+          total_foto: totalFoto,
+          jml_supabase: jmlSupabase,
+          jml_hf: jmlHf,
+          status: statusBaru,
+        }
+      );
     })
   );
+
+  return isSingleString ? results[0] || null : results;
 }

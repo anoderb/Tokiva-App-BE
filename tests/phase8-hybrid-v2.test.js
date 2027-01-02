@@ -80,4 +80,49 @@ test('Phase 8 Hybrid AI v2 Track Isolation & Embedding Helpers', async (t) => {
       assert.ok(!srcV1.includes('for idx, name in CLASS_TO_INDEX.items()'));
     }
   });
+
+  await t.test('recountKelasMetrics accepts string ID without splitting characters and counts only verified samples', async () => {
+    const { supabaseAdmin } = await import('../src/lib/supabase.js');
+    const { recountKelasMetrics } = await import('../src/services/ai/helpers.js');
+    const origFrom = supabaseAdmin.from;
+    const queriedIds = [];
+
+    const makeChain = (handler) => {
+      const filters = {};
+      const chain = {
+        select() { return chain; },
+        eq(col, val) { filters[col] = val; return chain; },
+        neq(col, val) { filters[`neq_${col}`] = val; return chain; },
+        update(payload) { filters.updatePayload = payload; return chain; },
+        maybeSingle() { return Promise.resolve(handler(filters)); },
+        then(resolve, reject) { return Promise.resolve(handler(filters)).then(resolve, reject); },
+      };
+      return chain;
+    };
+
+    supabaseAdmin.from = (table) =>
+      makeChain((f) => {
+        if (f.kelas_id) queriedIds.push(f.kelas_id);
+        if (table === 'ai_sampel') {
+          if (f.terverifikasi === false) return { count: 2 };
+          if (f.lokasi_simpan === 'huggingface') return { count: 16 };
+          if (f.neq_lokasi_simpan === 'huggingface') return { count: 4 };
+          return { count: 20 };
+        }
+        if (table === 'ai_kelas' && f.updatePayload) {
+          return { data: { id: f.id, kode_kelas: 'mie-sedaap', ...f.updatePayload } };
+        }
+        return { data: { target_foto: 200 } };
+      });
+
+    try {
+      const res = await recountKelasMetrics('kelas-uuid-123');
+      assert.ok(queriedIds.every((id) => id === 'kelas-uuid-123'));
+      assert.equal(res.total_foto, 20);
+      assert.equal(res.jml_supabase, 4);
+      assert.equal(res.jml_hf, 16);
+    } finally {
+      supabaseAdmin.from = origFrom;
+    }
+  });
 });
