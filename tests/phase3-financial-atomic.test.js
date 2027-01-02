@@ -34,6 +34,7 @@ function createQueryChain(handler) {
     lte() { return chain; },
     or() { return chain; },
     order() { return chain; },
+    limit() { return chain; },
     range(from, to) { ctx.rangeArgs = [from, to]; return chain; },
     update(data) { ctx.op = 'update'; ctx.payload = data; return chain; },
     insert(data) { ctx.op = 'insert'; ctx.payload = data; return chain; },
@@ -61,6 +62,12 @@ describe('Phase 3 Concurrency, Atomic DB, Accounting & Tenant Accuracy', () => {
     const origFrom = supabaseAdmin.from;
     supabaseAdmin.from = (table) =>
       createQueryChain(async () => {
+        if (table === 'toko') {
+          return { data: { wajib_shift_owner: true }, error: null };
+        }
+        if (table === 'shift_kasir') {
+          return { data: { id: 'shift-1', status: 'buka' }, error: null };
+        }
         if (table === 'produk') {
           return {
             data: [{
@@ -92,6 +99,24 @@ describe('Phase 3 Concurrency, Atomic DB, Accounting & Tenant Accuracy', () => {
           ],
         }),
         (e) => e.statusCode === 400 && e.message.includes('Total dibutuhkan: 11')
+      );
+
+      // Pastikan kasir tanpa shift terbuka ditolak 400 saat checkout
+      supabaseAdmin.from = (table) =>
+        createQueryChain(async () => {
+          if (table === 'toko') {
+            return { data: { wajib_shift_owner: false }, error: null };
+          }
+          return { data: null, error: null };
+        });
+
+      await assert.rejects(
+        () => checkoutTransaksi('toko-1', 'kasir-1', {
+          metode_bayar: 'tunai',
+          uang_diterima: 50000,
+          items: [{ produk_id: 'prod-1', jumlah: 1, satuan_id: null }],
+        }, { peranPengguna: 'kasir' }),
+        (e) => e.statusCode === 400 && e.message.includes('Shift belum dibuka')
       );
     } finally {
       supabaseAdmin.from = origFrom;

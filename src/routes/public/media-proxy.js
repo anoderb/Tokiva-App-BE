@@ -63,6 +63,17 @@ const researchPlotSchema = {
   },
 };
 
+const storageProxySchema = {
+  params: {
+    type: 'object',
+    required: ['bucket'],
+    properties: {
+      bucket: { type: 'string', maxLength: 64 },
+      '*': { type: 'string', maxLength: 512 },
+    },
+  },
+};
+
 /**
  * Proxy gambar privat dari repositori dataset Hugging Face & Plot Riset Kaggle (Terproteksi Auth + Anti-SSRF)
  */
@@ -181,7 +192,7 @@ export default async function mediaProxyRoutes(app) {
 
   app.get(
     '/media/storage/:bucket/*',
-    { preHandler: [authenticateMediaRequest] },
+    { schema: storageProxySchema, preHandler: [authenticateMediaRequest] },
     async (req, reply) => {
       const bucket = String(req.params?.bucket || '').trim();
       if (!ALLOWED_STORAGE_BUCKETS.has(bucket)) {
